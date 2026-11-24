@@ -5,12 +5,9 @@ declare(strict_types=1);
 use Maintenance\Graby\Rector\MockGrabyResponseRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
-use Rector\Set\ValueObject\LevelSetList;
 
 return RectorConfig::configure()
-    ->withSets([
-        LevelSetList::UP_TO_PHP_82,
-    ])
+    ->withPhpSets()
 
     ->withRules([
         MockGrabyResponseRector::class,

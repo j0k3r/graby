@@ -117,7 +117,7 @@ class SiteConfig
      * If page contains - XPath expression. Used to determine if the preceding rule gets evaluated or not.
      * Currently only works with single_page_link & next_page_link (first one has priority over the second one).
      *
-     * @var array{single_page_link: array<string,string>}|array{next_page_link: array<string,string>}|array{}
+     * @var array{single_page_link?: array<array-key, string>, next_page_link?: array<array-key, string>}
      */
     public array $if_page_contains = [];
 
