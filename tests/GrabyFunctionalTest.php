@@ -219,23 +219,30 @@ class GrabyFunctionalTest extends TestCase
         $this->assertStringContainsString('text/html', $res->getEffectiveResponse()->getResponse()->getHeaderLine('content-type'));
     }
 
-    public function testCookie(): void
+    public function testSendsSiteConfigCookie(): void
     {
-        // Rector: do not add mock client – we are testing if the cookie is set.
-        $graby = new Graby(new GrabyConfig(
-            debug: true,
-            extractor: new ContentExtractorConfig(
-                configBuilder: new ConfigBuilderConfig(
-                    siteConfig: [__DIR__ . '/fixtures/site_config'],
+        // NPR's CDN can reject requests even when the consent cookie is sent.
+        $httpMockClient = new HttpMockClient();
+        $httpMockClient->addResponse(new Response(
+            200,
+            ['Content-Type' => 'text/html; charset=UTF-8'],
+            '<html><body><div id="storytext"><p>Article content.</p></div></body></html>'
+        ));
+        $graby = new Graby(
+            new GrabyConfig(
+                debug: true,
+                extractor: new ContentExtractorConfig(
+                    configBuilder: new ConfigBuilderConfig(
+                        siteConfig: [__DIR__ . '/fixtures/site_config'],
+                    ),
                 ),
             ),
-        ));
-        $res = $graby->fetchContent('https://www.npr.org/sections/parallels/2017/05/19/529148729/michael-flynns-contradictory-line-on-russia');
+            $httpMockClient,
+        );
+        $graby->fetchContent('https://www.npr.org/sections/parallels/2017/05/19/529148729/michael-flynns-contradictory-line-on-russia');
 
-        $this->assertNotNull($res->getSummary());
-        $this->assertSame(200, $res->getEffectiveResponse()->getResponse()->getStatusCode());
-        // if the cookie wasn't taking into account, it'll be "NPR Choice page"
-        $this->assertSame('Michael Flynn\'s Contradictory Line On Russia', $res->getTitle());
+        $this->assertCount(1, $httpMockClient->getRequests());
+        $this->assertSame('trackingChoice=true; choiceVersion=1', $httpMockClient->getRequests()[0]->getHeaderLine('Cookie'));
     }
 
     public function testSaveXmlUnknownEncoding(): void

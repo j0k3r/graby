@@ -96,6 +96,24 @@ class ConfigBuilderTest extends TestCase
         $this->assertTrue(true === $configActual->autodetect_on_failure(true));
     }
 
+    public function testIfPageContainsWithBothLinkTypes(): void
+    {
+        $configBuilder = new ConfigBuilder(new ConfigBuilderConfig(siteConfig: [__DIR__]));
+        $config = $configBuilder->parseLines([
+            'next_page_link: 0',
+            'if_page_contains: //nav',
+            'single_page_link: //canonical',
+            'if_page_contains: //article',
+        ]);
+
+        $this->assertSame([
+            'next_page_link' => [0 => '//nav'],
+            'single_page_link' => ['//canonical' => '//article'],
+        ], $config->if_page_contains);
+        $this->assertSame('//nav', $config->getIfPageContainsCondition('next_page_link', '0'));
+        $this->assertSame('//article', $config->getIfPageContainsCondition('single_page_link', '//canonical'));
+    }
+
     /**
      * @return iterable<array{string, string, string}>
      */
