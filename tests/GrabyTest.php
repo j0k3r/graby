@@ -393,6 +393,18 @@ class GrabyTest extends TestCase
         $this->assertFalse($res->getIsNativeAd());
     }
 
+    public function testInvalidUtf8AfterXssCleanup(): void
+    {
+        $httpMockClient = new HttpMockClient();
+        $httpMockClient->addResponse(new Response(200, ['Content-Type' => 'text/plain; charset=utf-8'], "<f-\t•>"));
+
+        $graby = new Graby(client: $httpMockClient);
+
+        $res = $graby->fetchContent('http://example.com/test.txt');
+
+        $this->assertTrue(mb_check_encoding($res->getHtml(), 'UTF-8'));
+    }
+
     /**
      * @return iterable<array{string, string, string}>
      */

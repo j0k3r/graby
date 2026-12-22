@@ -984,7 +984,7 @@ class Graby
 
         $this->logger->info('Filtering HTML to remove XSS');
 
-        return htmLawed(
+        $html = htmLawed(
             $html,
             [
                 'safe' => 1,
@@ -995,5 +995,7 @@ class Graby
                 'cdata' => 1,
             ]
         );
+
+        return mb_scrub($html, 'UTF-8');
     }
 }
