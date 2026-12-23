@@ -772,6 +772,14 @@ class Graby
                 $this->makeAbsoluteAttr($base, $e, $attr);
             }
         }
+
+        $this->makeAbsoluteSrcset($base, $elem);
+
+        foreach (['img', 'source'] as $tag) {
+            foreach ($elem->getElementsByTagName($tag) as $e) {
+                $this->makeAbsoluteSrcset($base, $e);
+            }
+        }
     }
 
     /**
@@ -804,6 +812,44 @@ class Graby
 
         if (null !== $absolute) {
             $e->setAttribute($attr, (string) $absolute);
+        }
+    }
+
+    /**
+     * Make every url of a srcset attribute absolute.
+     *
+     * @param \DOMElement $e Element on which we'll retrieve the attribute
+     */
+    private function makeAbsoluteSrcset(UriInterface $base, \DOMElement $e): void
+    {
+        if (!$e->hasAttribute('srcset')) {
+            return;
+        }
+
+        // An url can contain commas but can't end with one, and is followed by an optional descriptor (like `2x` or `800w`).
+        $srcset = preg_replace_callback(
+            '/([^\s,]\S*(?<!,))(\s[^,]*)?/',
+            function (array $matches) use ($base): string {
+                $url = $matches[1];
+
+                // already absolute (or a data uri)
+                if (preg_match('!^[a-z][a-z0-9+.-]*:!i', $url)) {
+                    return $matches[0];
+                }
+
+                try {
+                    $url = $this->makeAbsoluteStr($base, $url) ?? $url;
+                } catch (\Exception) {
+                    $this->logger->info('Wrong content url', ['url' => $url]);
+                }
+
+                return $url . ($matches[2] ?? '');
+            },
+            $e->getAttribute('srcset')
+        );
+
+        if (null !== $srcset) {
+            $e->setAttribute('srcset', $srcset);
         }
     }
 

@@ -1004,6 +1004,71 @@ class GrabyTest extends TestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public function dataForMakeAbsoluteSrcset(): iterable
+    {
+        yield 'pixel density' => ['/a.jpg 1x, b.jpg 2x', 'http://example.org/a.jpg 1x, http://example.org/post/b.jpg 2x'];
+        yield 'no space after the comma' => ['/a.jpg 1x,/b.jpg 2x', 'http://example.org/a.jpg 1x,http://example.org/b.jpg 2x'];
+        yield 'no descriptor' => ['/a.jpg', 'http://example.org/a.jpg'];
+        yield 'no descriptor on the first url' => ['/a.jpg, /b.jpg 2x', 'http://example.org/a.jpg, http://example.org/b.jpg 2x'];
+        yield 'commas in the url' => ['/c_fill,w_80/a.jpg 80w, /c_fill,w_160/a.jpg 160w', 'http://example.org/c_fill,w_80/a.jpg 80w, http://example.org/c_fill,w_160/a.jpg 160w'];
+        yield 'new lines' => ["\n/a.jpg 1x,\n/b.jpg 2x\n", "\nhttp://example.org/a.jpg 1x,\nhttp://example.org/b.jpg 2x\n"];
+        yield 'query string' => ['/a.jpg?w=80&h=60 80w', 'http://example.org/a.jpg?w=80&h=60 80w'];
+        yield 'protocol relative' => ['//cdn.example.org/a.jpg 1x', 'http://cdn.example.org/a.jpg 1x'];
+        yield 'already absolute' => ['https://cdn.example.org/a|b.jpg 1x, /b.jpg 2x', 'https://cdn.example.org/a|b.jpg 1x, http://example.org/b.jpg 2x'];
+        yield 'data uri' => ['data:image/png;base64,AAAA 1x, /b.jpg 2x', 'data:image/png;base64,AAAA 1x, http://example.org/b.jpg 2x'];
+        yield 'invalid url' => ['//:80 1x, /b.jpg 2x', '//:80 1x, http://example.org/b.jpg 2x'];
+        yield 'empty' => ['', ''];
+    }
+
+    /**
+     * @dataProvider dataForMakeAbsoluteSrcset
+     */
+    public function testMakeAbsoluteSrcset(string $srcset, string $expected): void
+    {
+        $graby = new Graby();
+
+        $doc = new \DOMDocument();
+        $img = $doc->createElement('img');
+        $img->setAttribute('srcset', $srcset);
+
+        $reflection = new \ReflectionClass($graby::class);
+        $method = $reflection->getMethod('makeAbsolute');
+
+        $method->invokeArgs($graby, [new Uri('http://example.org/post/'), $img]);
+
+        $this->assertSame($expected, $img->getAttribute('srcset'));
+    }
+
+    /**
+     * @dataProvider dataForSrcsetRewrite
+     */
+    public function testSrcsetInFetchedContent(bool $rewriteRelativeUrls, string $prefix): void
+    {
+        $graby = new Graby(new GrabyConfig(rewriteRelativeUrls: $rewriteRelativeUrls), new HttpMockClient());
+        $graby->setContentAsPrefetched(
+            '<html><body><h1>Article title</h1><article><p>' . str_repeat('Article content. ', 30) . '</p>'
+            . '<figure><picture><source srcset="/a.webp 1x, /b.webp 2x" type="image/webp"></source><img src="/a.jpg" srcset="/a.jpg 1x, /b.jpg 2x" alt="Article image"></picture></figure>'
+            . '</article></body></html>'
+        );
+
+        $html = $graby->fetchContent('https://example.com/picture-image')->getHtml();
+
+        $this->assertStringContainsString('srcset="' . $prefix . '/a.webp 1x, ' . $prefix . '/b.webp 2x"', $html);
+        $this->assertStringContainsString('srcset="' . $prefix . '/a.jpg 1x, ' . $prefix . '/b.jpg 2x"', $html);
+    }
+
+    /**
+     * @return iterable<string, array{bool, string}>
+     */
+    public function dataForSrcsetRewrite(): iterable
+    {
+        yield 'enabled' => [true, 'https://example.com'];
+        yield 'disabled' => [false, ''];
+    }
+
     public function testContentLinksRemove(): void
     {
         $httpMockClient = new HttpMockClient();
